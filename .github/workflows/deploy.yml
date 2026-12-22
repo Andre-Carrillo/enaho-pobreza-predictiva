@@ -1,0 +1,80 @@
+name: Desplegar informe en GitHub Pages
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Descargar datos ENAHO
+        run: python -m src.descargar_enaho --desde 2022 --hasta 2025
+
+      - name: Preparar datos
+        run: python -m src.preparar_datos --desde 2022 --hasta 2025
+
+      - name: Análisis exploratorio
+        run: python -m src.eda
+
+      - name: Pruebas
+        run: pytest -q
+
+      - name: Entrenar y evaluar modelos
+        run: python -m src.entrenar_modelos
+
+      - name: Generar informe
+        run: python -m src.generar_informe
+
+      - name: Armar sitio estático
+        run: |
+          mkdir -p site/figuras
+          cp reports/informe.html site/index.html
+          cp reports/informe.pdf site/informe.pdf
+          cp reports/informe.md site/informe.md
+          cp reports/figuras/* site/figuras/
+          cp reports/metricas_modelos.csv reports/metricas_anuales.csv reports/subgrupos.csv \
+             reports/deciles_riesgo.csv reports/importancia_shap.csv reports/eda_evolucion.csv \
+             reports/eda_dominio_2025.csv site/
+          touch site/.nojekyll
+
+      - name: Configurar Pages
+        uses: actions/configure-pages@v5
+
+      - name: Subir artefacto
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Desplegar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

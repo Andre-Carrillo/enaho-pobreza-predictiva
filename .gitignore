@@ -21,3 +21,5 @@ data/processed/*
 models/*.joblib
 !models/.gitkeep
 .pytest_cache/
+
+site/

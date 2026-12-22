@@ -123,6 +123,8 @@ def main() -> None:
 
 <p class="sub">Grupo 2 — Ciencia de Datos / Estadística / IA · Julio Andre Carrillo Montero · Datos: INEI — ENAHO 2022–2025</p>
 
+<p><a href="informe.pdf"><strong>📄 Descargar informe en PDF</strong></a> · <a href="https://github.com/Andre-Carrillo/enaho-pobreza-predictiva">Repositorio en GitHub</a></p>
+
 ## Resumen ejecutivo
 
 Se construyó un modelo predictivo de pobreza monetaria de hogares peruanos con microdatos públicos de la ENAHO (2022–2025), integrando vivienda, demografía, educación, salud y empleo. El diseño respeta el diseño muestral (pesos de personas) y valida temporalmente: se entrena con 2022–2023, se calibra con 2024 y se evalúa en el holdout de 2025.
