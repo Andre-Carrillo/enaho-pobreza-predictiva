@@ -4,6 +4,8 @@
 
 Modelo de machine learning para estimar la probabilidad de **pobreza monetaria de hogares peruanos** con microdatos públicos de la ENAHO (INEI, 2022–2025). El proyecto integra seis módulos de la encuesta, respeta el diseño muestral con pesos de personas, valida temporalmente (entrena 2022–2023, calibra 2024, prueba 2025) y explica las predicciones con SHAP.
 
+🌐 **Demo en vivo (GitHub Pages):** https://andre-carrillo.github.io/enaho-pobreza-predictiva/ · 📄 [Informe PDF](https://andre-carrillo.github.io/enaho-pobreza-predictiva/informe.pdf)
+
 ![Evolución de la pobreza](reports/figuras/01_pobreza_evolucion.png)
 
 ## Resultados principales
