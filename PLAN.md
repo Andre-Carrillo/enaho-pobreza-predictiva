@@ -1,3 +1,5 @@
+> **Estado: v1 completada** — descarga, integración, EDA, modelos, calibración, SHAP, informe y notebooks implementados y verificados (ENAHO 2022–2025).
+
 # Plan del proyecto — Modelo predictivo de pobreza con ENAHO
 
 ## 1. Objetivo

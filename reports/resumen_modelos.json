@@ -1,0 +1,164 @@
+{
+  "mejor_modelo": "LightGBM",
+  "mejor_config_logistica": "Logística (C=1.0)",
+  "mejor_config_lightgbm": "LightGBM C",
+  "umbral_f1": 0.315,
+  "n_train": 68099,
+  "n_validacion": 33691,
+  "n_prueba": 33702,
+  "metricas_prueba_2025": [
+    {
+      "modelo": "Logística",
+      "version": "base",
+      "umbral": 0.5,
+      "auc": 0.831413547419374,
+      "pr_auc": 0.6193591045036925,
+      "brier": 0.13903789435983044,
+      "log_loss": 0.42431904173953033,
+      "accuracy": 0.7939417367348532,
+      "precision": 0.6407406789691013,
+      "recall": 0.4488366077534884,
+      "f1": 0.527888891045467,
+      "tasa_predicha_pct": 17.979435225059046,
+      "tasa_observada_pct": 25.666702168626248,
+      "auc_sin_pesos": 0.8495039291410654,
+      "brier_sin_pesos": 0.10971716433703511,
+      "auc_validacion_2024": 0.8386194619550147
+    },
+    {
+      "modelo": "Random Forest",
+      "version": "base",
+      "umbral": 0.5,
+      "auc": 0.8209889961054319,
+      "pr_auc": 0.6017402235698719,
+      "brier": 0.14376457563409648,
+      "log_loss": 0.4391377541640661,
+      "accuracy": 0.7851613476875664,
+      "precision": 0.6636208710258952,
+      "recall": 0.3304853432222345,
+      "f1": 0.4412344841769382,
+      "tasa_predicha_pct": 12.782100813779742,
+      "tasa_observada_pct": 25.666702168626248,
+      "auc_sin_pesos": 0.8413755147033752,
+      "brier_sin_pesos": 0.11412535721938398,
+      "auc_validacion_2024": 0.8235800323023641
+    },
+    {
+      "modelo": "LightGBM",
+      "version": "base",
+      "umbral": 0.5,
+      "auc": 0.8387610925760608,
+      "pr_auc": 0.6409114496996257,
+      "brier": 0.13565856716774713,
+      "log_loss": 0.4157008715142169,
+      "accuracy": 0.8001394303317689,
+      "precision": 0.6517206156352482,
+      "recall": 0.47535105401125677,
+      "f1": 0.5497362588489956,
+      "tasa_predicha_pct": 18.720742655895855,
+      "tasa_observada_pct": 25.666702168626248,
+      "auc_sin_pesos": 0.8560145237697908,
+      "brier_sin_pesos": 0.10755442145111486,
+      "auc_validacion_2024": 0.8426457702218297
+    },
+    {
+      "modelo": "LightGBM",
+      "version": "isotónica",
+      "umbral": 0.5,
+      "auc": 0.837804035958631,
+      "pr_auc": 0.6261840395880476,
+      "brier": 0.1363095680488262,
+      "log_loss": 0.4178257821305885,
+      "accuracy": 0.7994861211849504,
+      "precision": 0.6367965394800487,
+      "recall": 0.5092131204046542,
+      "f1": 0.5659030011390037,
+      "tasa_predicha_pct": 20.52432871644486,
+      "tasa_observada_pct": 25.666702168626248,
+      "auc_sin_pesos": 0.8550237378779418,
+      "brier_sin_pesos": 0.10837830376131376,
+      "auc_validacion_2024": 0.8442212931857361
+    },
+    {
+      "modelo": "LightGBM",
+      "version": "isotónica + umbral F1 (0.32)",
+      "umbral": 0.315,
+      "auc": 0.837804035958631,
+      "pr_auc": 0.6261840395880476,
+      "brier": 0.1363095680488262,
+      "log_loss": 0.4178257821305885,
+      "accuracy": 0.7645185948838324,
+      "precision": 0.5299793523144342,
+      "recall": 0.7295881057222756,
+      "f1": 0.6139673254653698,
+      "tasa_predicha_pct": 35.333679573682204,
+      "tasa_observada_pct": 25.666702168626248,
+      "auc_sin_pesos": 0.8550237378779418,
+      "brier_sin_pesos": 0.10837830376131376,
+      "auc_validacion_2024": 0.8442212931857361
+    }
+  ],
+  "top_shap": [
+    {
+      "variable": "mieperho",
+      "mean_abs_shap": 0.35059423813081936
+    },
+    {
+      "variable": "habitaciones_por_persona",
+      "mean_abs_shap": 0.3105442517794998
+    },
+    {
+      "variable": "educacion_promedio_adultos",
+      "mean_abs_shap": 0.29473938518824333
+    },
+    {
+      "variable": "tasa_empleo_adultos",
+      "mean_abs_shap": 0.2549190056207682
+    },
+    {
+      "variable": "dominio",
+      "mean_abs_shap": 0.19882994151898928
+    },
+    {
+      "variable": "tiene_cable",
+      "mean_abs_shap": 0.1984926024296167
+    },
+    {
+      "variable": "personas_por_dormitorio",
+      "mean_abs_shap": 0.17930421547565284
+    },
+    {
+      "variable": "share_essalud",
+      "mean_abs_shap": 0.17584239613567706
+    },
+    {
+      "variable": "material_pisos",
+      "mean_abs_shap": 0.16240058221963735
+    },
+    {
+      "variable": "promedio_horas_trabajadas",
+      "mean_abs_shap": 0.16155283717414992
+    },
+    {
+      "variable": "share_sis",
+      "mean_abs_shap": 0.1398883283886451
+    },
+    {
+      "variable": "cocina_limpia",
+      "mean_abs_shap": 0.12450525344320618
+    },
+    {
+      "variable": "share_enfermedad_cronica",
+      "mean_abs_shap": 0.12205940359833403
+    },
+    {
+      "variable": "share_adultos_superior",
+      "mean_abs_shap": 0.12160793642637155
+    },
+    {
+      "variable": "tiene_internet",
+      "mean_abs_shap": 0.12027318533932853
+    }
+  ],
+  "tiempo_segundos": 46.4
+}

@@ -18,3 +18,6 @@ data/interim/*
 !data/interim/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+models/*.joblib
+!models/.gitkeep
+.pytest_cache/

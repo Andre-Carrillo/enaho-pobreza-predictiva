@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelo predictivo de pobreza — ENAHO 2022–2025</title><style>
+body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;
+       max-width: 920px; margin: 0 auto; padding: 36px 44px; line-height: 1.55; font-size: 14.5px; }
+h1 { color: #1e3a8a; font-size: 27px; margin-bottom: 4px; }
+h2 { color: #1e3a8a; border-bottom: 2px solid #dbeafe; padding-bottom: 5px; margin-top: 32px; font-size: 19px; }
+h3 { color: #1d4ed8; font-size: 15.5px; margin-top: 22px; }
+.sub { color: #64748b; font-size: 14px; margin-top: 0; }
+table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 12.8px; }
+th { background: #1e3a8a; color: white; padding: 7px 9px; text-align: left; }
+td { padding: 6px 9px; border-bottom: 1px solid #e2e8f0; }
+tr:nth-child(even) td { background: #f8fafc; }
+img { max-width: 100%; display: block; margin: 14px auto; border: 1px solid #e2e8f0; border-radius: 6px; }
+code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+blockquote { border-left: 4px solid #2563eb; background: #eff6ff; margin: 16px 0; padding: 10px 16px; }
+.kpi { display: flex; gap: 12px; flex-wrap: wrap; margin: 18px 0; }
+.kpi div { flex: 1 1 150px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px 14px; }
+.kpi b { display: block; font-size: 21px; color: #1d4ed8; }
+.kpi span { font-size: 12px; color: #475569; }
+.footer { color: #64748b; font-size: 12px; margin-top: 30px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+@media print { body { padding: 12px 16px; font-size: 12.5px; } h2 { page-break-after: avoid; } img { page-break-inside: avoid; } }
+</style></head>
+<body><h1>Modelo predictivo de pobreza con microdatos ENAHO</h1>
+<p class="sub">Grupo 2 — Ciencia de Datos / Estadística / IA · Julio Andre Carrillo Montero · Datos: INEI — ENAHO 2022–2025</p>
+
+<h2>Resumen ejecutivo</h2>
+<p>Se construyó un modelo predictivo de pobreza monetaria de hogares peruanos con microdatos públicos de la ENAHO (2022–2025), integrando vivienda, demografía, educación, salud y empleo. El diseño respeta el diseño muestral (pesos de personas) y valida temporalmente: se entrena con 2022–2023, se calibra con 2024 y se evalúa en el holdout de 2025.</p>
+<div class="kpi">
+<div><b>0.839</b><span>AUC-ROC ponderada en 2025 (LightGBM)</span></div>
+<div><b>0.641</b><span>PR-AUC ponderada en 2025</span></div>
+<div><b>0.136</b><span>Brier score (base)</span></div>
+<div><b>35.5% vs 23.4%</b><span>Pobreza rural vs urbana, 2025</span></div>
+</div>
+
+<ul>
+<li><strong>Validación de datos:</strong> al ponderar por <code>factor07 × mieperho</code>, la ENAHO reproduce la pobreza oficial del INEI con diferencias ≤ 0.05 pp en los cuatro años (27.52% vs 27.5% en 2022; 25.67% vs 25.7% en 2025).</li>
+<li><strong>Desempeño:</strong> LightGBM alcanza <strong>AUC 0.839</strong> y <strong>PR-AUC 0.641</strong> en hogares no vistos de 2025. La regresión logística logra AUC 0.831 y Random Forest 0.821.</li>
+<li><strong>Calibración y umbral:</strong> el LightGBM base ya está bien calibrado en media (probabilidad media 25.9% vs. 25.7% observado); la isotónica ajustada en 2024 deja el Brier prácticamente igual (0.136 → 0.136) y mejora el F1 al umbral 0.5 de 0.550 a 0.566 al elevar la tasa de positivos de 18.7% a 20.5%. Con el umbral que maximiza F1 en validación (0.32), el F1 en 2025 sube a 0.614 (tasa de positivos 35.3% vs. observado 25.7%).</li>
+<li><strong>Mayor riesgo:</strong> hogares rurales (35.5%), Sierra norte, con jefe/a sin secundaria completa, viviendas con materiales precarios y mayor dependencia demográfica. El decil de mayor riesgo concentra <strong>66.9%</strong> de pobreza observada frente a <strong>0.1%</strong> en el decil de menor riesgo.</li>
+<li><strong>Interpretabilidad:</strong> las variables más importantes según SHAP son mieperho, habitaciones_por_persona, educacion_promedio_adultos, tasa_empleo_adultos, dominio, tiene_cable.</li>
+</ul>
+<blockquote>
+<p><strong>Uso responsable:</strong> el modelo estima riesgo de pobreza para priorización de programas o focalización analítica; no reemplaza la medición oficial del INEI ni establece relaciones causales.</p>
+</blockquote>
+<h2>1. Datos y target</h2>
+<p>Fuente: <strong>INEI — ENAHO (Condiciones de Vida y Pobreza)</strong>, portal de microdatos, periodo anual 2022–2025, módulos 01, 02, 03, 04, 05 y 34 (sumaria). Detalle en <code>docs/fuentes.md</code>.</p>
+<ul>
+<li><strong>Muestra integrada:</strong> 135,492 hogares (34,213 en 2022; 33,886 en 2023; 33,691 en 2024; 33,702 en 2025).</li>
+<li><strong>Target:</strong> <code>pobre = 1</code> si el hogar es pobre monetario (<code>pobreza</code> 1 o 2 en la sumaria). <code>pobre_extremo</code> y <code>vulnerable</code> se usan como descriptores.</li>
+<li><strong>Peso de personas:</strong> <code>peso_persona = factor07 × mieperho</code>, necesario porque la pobreza es una tasa poblacional y no de hogares.</li>
+<li><strong>Exclusión anti-fuga:</strong> no se usan ingreso (<code>inghog2d</code>), gasto (<code>gashog2d</code>), líneas de pobreza (<code>linea</code>, <code>lineav</code>), variables de ingreso del módulo 05 ni el estrato socioeconómico calculado (<code>estrsocial</code>).</li>
+</ul>
+<h3>Validación de la ponderación contra cifras oficiales</h3>
+<table>
+<thead>
+<tr>
+<th>anio</th>
+<th>n_hogares</th>
+<th>pobreza_pct</th>
+<th>pobreza_oficial_pct</th>
+<th>pobreza_extrema_pct</th>
+<th>vulnerable_pct</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2022.000</td>
+<td>34,213</td>
+<td>27.52</td>
+<td>27.5</td>
+<td>5.01</td>
+<td>32.32</td>
+</tr>
+<tr>
+<td>2023.000</td>
+<td>33,886</td>
+<td>29.05</td>
+<td>29.0</td>
+<td>5.75</td>
+<td>31.43</td>
+</tr>
+<tr>
+<td>2024.000</td>
+<td>33,691</td>
+<td>27.58</td>
+<td>27.6</td>
+<td>5.50</td>
+<td>31.80</td>
+</tr>
+<tr>
+<td>2025.000</td>
+<td>33,702</td>
+<td>25.67</td>
+<td>25.7</td>
+<td>4.65</td>
+<td>32.75</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Evolución de la pobreza" src="figuras/01_pobreza_evolucion.png" /></p>
+<p><strong>Lectura:</strong> la pobreza monetaria bajó de 29.05% (2023) a 27.58% (2024) y 25.67% (2025); la pobreza extrema se ubicó en 4.65% y los vulnerables no pobres representan 32.75% de las personas en 2025. La réplica exacta de las cifras oficiales valida el target y el sistema de pesos.</p>
+<h2>2. Análisis exploratorio</h2>
+<ul>
+<li><strong>Brecha territorial (2025):</strong> la pobreza rural (35.5%) casi duplica a la urbana (23.4%). Los dominios con mayor pobreza son Sierra norte, Sierra centro, Selva y Lima Metropolitana (por su peso poblacional) y los menores Costa centro, Costa sur y Costa norte.</li>
+<li><strong>Educación del jefe/a:</strong> existe un gradiente marcado: hogares con jefe/a sin nivel o primaria incompleta concentran las tasas más altas, mientras que jefes con educación superior reducen sustancialmente la probabilidad.</li>
+<li><strong>Vivienda y servicios:</strong> déficit de agua segura, desagüe, materiales adecuados y hacinamiento se asocian positivamente con pobreza.</li>
+<li><strong>Demografía:</strong> hogares más grandes, con más menores de 14 años y mayor razón de dependencia tienen mayor riesgo; la tasa de empleo adulta por sí sola discrimina menos, lo que sugiere que importa la <strong>calidad</strong> del empleo (informalidad, sin contrato).</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>dominio_nombre</th>
+<th>pobreza_pct</th>
+<th>n_hogares</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sierra norte</td>
+<td>40.2</td>
+<td>1,993</td>
+</tr>
+<tr>
+<td>Sierra centro</td>
+<td>29.0</td>
+<td>5,493</td>
+</tr>
+<tr>
+<td>Selva</td>
+<td>27.3</td>
+<td>7,196</td>
+</tr>
+<tr>
+<td>Lima Metropolitana</td>
+<td>27.3</td>
+<td>4,129</td>
+</tr>
+<tr>
+<td>Sierra sur</td>
+<td>23.5</td>
+<td>4,489</td>
+</tr>
+<tr>
+<td>Costa norte</td>
+<td>21.6</td>
+<td>4,896</td>
+</tr>
+<tr>
+<td>Costa sur</td>
+<td>13.8</td>
+<td>2,254</td>
+</tr>
+<tr>
+<td>Costa centro</td>
+<td>13.6</td>
+<td>3,252</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Pobreza por dominio" src="figuras/02_pobreza_dominio.png" /></p>
+<p><img alt="Pobreza y educación del jefe" src="figuras/09_pobreza_educacion_jefe.png" /></p>
+<h2>3. Metodología</h2>
+<table>
+<thead>
+<tr>
+<th>Fase</th>
+<th>Años</th>
+<th>Hogares</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Entrenamiento</td>
+<td>2022–2023</td>
+<td>68,099</td>
+<td>Ajuste de modelos con <code>sample_weight = peso_persona</code></td>
+</tr>
+<tr>
+<td>Validación / calibración</td>
+<td>2024</td>
+<td>33,691</td>
+<td>Selección de configuración, calibración isotónica, umbral F1</td>
+</tr>
+<tr>
+<td>Prueba (holdout)</td>
+<td>2025</td>
+<td>33,702</td>
+<td>Evaluación única final, sin ajustar nada</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Features (60):</strong> vivienda y servicios, demografía, educación, salud (seguro, SIS, EsSalud, enfermedad crónica), empleo (ocupación, contrato, horas) y contexto geográfico. Las categóricas se codifican con one-hot dentro de un pipeline ajustado solo con entrenamiento; los nulos se imputan por mediana/moda.</p>
+<p><strong>Modelos comparados:</strong> regresión logística (baseline interpretable), Random Forest y LightGBM (con selección moderada de configuración en 2024). El mejor modelo por AUC en validación se calibra con isotónica y se evalúa con y sin pesos, y al umbral 0.5 y al umbral que maximiza F1 en validación.</p>
+<h2>4. Resultados de los modelos (prueba 2025)</h2>
+<table>
+<thead>
+<tr>
+<th>modelo</th>
+<th>version</th>
+<th>auc</th>
+<th>pr_auc</th>
+<th>brier</th>
+<th>log_loss</th>
+<th>f1</th>
+<th>tasa_predicha_pct</th>
+<th>tasa_observada_pct</th>
+<th>auc_sin_pesos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Logística</td>
+<td>base</td>
+<td>0.831</td>
+<td>0.619</td>
+<td>0.139</td>
+<td>0.424</td>
+<td>0.528</td>
+<td>18.0</td>
+<td>25.7</td>
+<td>0.850</td>
+</tr>
+<tr>
+<td>Random Forest</td>
+<td>base</td>
+<td>0.821</td>
+<td>0.602</td>
+<td>0.144</td>
+<td>0.439</td>
+<td>0.441</td>
+<td>12.8</td>
+<td>25.7</td>
+<td>0.841</td>
+</tr>
+<tr>
+<td>LightGBM</td>
+<td>base</td>
+<td>0.839</td>
+<td>0.641</td>
+<td>0.136</td>
+<td>0.416</td>
+<td>0.550</td>
+<td>18.7</td>
+<td>25.7</td>
+<td>0.856</td>
+</tr>
+<tr>
+<td>LightGBM</td>
+<td>isotónica</td>
+<td>0.838</td>
+<td>0.626</td>
+<td>0.136</td>
+<td>0.418</td>
+<td>0.566</td>
+<td>20.5</td>
+<td>25.7</td>
+<td>0.855</td>
+</tr>
+<tr>
+<td>LightGBM</td>
+<td>isotónica + umbral F1 (0.32)</td>
+<td>0.838</td>
+<td>0.626</td>
+<td>0.136</td>
+<td>0.418</td>
+<td>0.614</td>
+<td>35.3</td>
+<td>25.7</td>
+<td>0.855</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Curvas ROC y precisión-recall" src="figuras/03_curva_roc.png" /></p>
+<p><img alt="Curva de calibración" src="figuras/04_calibracion.png" /></p>
+<ul>
+<li><strong>Ganancia no lineal:</strong> LightGBM supera a la logística en AUC (0.839 vs 0.831) y PR-AUC (0.641 vs 0.619), pero la logística sigue siendo un baseline competitivo y muy interpretable.</li>
+<li><strong>Random Forest</strong> queda por debajo de ambos (0.821 de AUC), probablemente porque suaviza relaciones no lineales con <code>min_samples_leaf=25</code> y no aprovecha tan bien las interacciones.</li>
+<li><strong>Efecto de los pesos:</strong> las métricas ponderadas difieren de las no ponderadas (AUC sin pesos: 0.856 vs ponderada: 0.839), lo que justifica reportar el diseño muestral.</li>
+<li><strong>Calibración:</strong> la curva de confiabilidad muestra que el LightGBM base ya calibra bien en promedio (probabilidad media 25.9% vs. 25.7% observado). La isotónica ajustada en 2024 no reduce el Brier (0.136 → 0.136) pero mejora el F1 al umbral 0.5 (0.550 → 0.566); el umbral F1 de validación (0.32) eleva el F1 a 0.614 con una tasa de positivos del 35.3%. La elección del umbral es una decisión de política (costo de falsos positivos vs. falsos negativos).</li>
+</ul>
+<h2>5. Estabilidad temporal y subgrupos</h2>
+<p><strong>AUC ponderada por año y modelo:</strong></p>
+<table>
+<thead>
+<tr>
+<th>anio</th>
+<th>LightGBM</th>
+<th>Logística</th>
+<th>Random Forest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2022.000</td>
+<td>0.904</td>
+<td>0.851</td>
+<td>0.903</td>
+</tr>
+<tr>
+<td>2023.000</td>
+<td>0.892</td>
+<td>0.838</td>
+<td>0.896</td>
+</tr>
+<tr>
+<td>2024.000</td>
+<td>0.844</td>
+<td>0.839</td>
+<td>0.824</td>
+</tr>
+<tr>
+<td>2025.000</td>
+<td>0.838</td>
+<td>0.831</td>
+<td>0.821</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Pobreza observada vs predicha por dominio" src="figuras/07_subgrupos.png" /></p>
+<table>
+<thead>
+<tr>
+<th>subgrupo</th>
+<th>n_hogares</th>
+<th>pobreza_observada_pct</th>
+<th>probabilidad_media_pct</th>
+<th>auc</th>
+<th>brier</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dominio: 1</td>
+<td>4,896</td>
+<td>21.6</td>
+<td>24.3</td>
+<td>0.821</td>
+<td>0.132</td>
+</tr>
+<tr>
+<td>Dominio: 2</td>
+<td>3,252</td>
+<td>13.6</td>
+<td>15.5</td>
+<td>0.863</td>
+<td>0.084</td>
+</tr>
+<tr>
+<td>Dominio: 3</td>
+<td>2,254</td>
+<td>13.8</td>
+<td>17.3</td>
+<td>0.820</td>
+<td>0.100</td>
+</tr>
+<tr>
+<td>Dominio: 4</td>
+<td>1,993</td>
+<td>40.2</td>
+<td>40.1</td>
+<td>0.805</td>
+<td>0.176</td>
+</tr>
+<tr>
+<td>Dominio: 5</td>
+<td>5,493</td>
+<td>29.0</td>
+<td>30.8</td>
+<td>0.830</td>
+<td>0.147</td>
+</tr>
+<tr>
+<td>Dominio: 6</td>
+<td>4,489</td>
+<td>23.5</td>
+<td>24.7</td>
+<td>0.826</td>
+<td>0.134</td>
+</tr>
+<tr>
+<td>Dominio: 7</td>
+<td>7,196</td>
+<td>27.3</td>
+<td>29.1</td>
+<td>0.831</td>
+<td>0.142</td>
+</tr>
+<tr>
+<td>Dominio: 8</td>
+<td>4,129</td>
+<td>27.3</td>
+<td>27.7</td>
+<td>0.842</td>
+<td>0.139</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Poder de discriminación por decil de riesgo" src="figuras/08_deciles_riesgo.png" /></p>
+<table>
+<thead>
+<tr>
+<th>decil</th>
+<th>n_hogares</th>
+<th>prob_media_pct</th>
+<th>pobreza_observada_pct</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1.000</td>
+<td>3,371</td>
+<td>0.0</td>
+<td>0.1</td>
+</tr>
+<tr>
+<td>2.000</td>
+<td>3,370</td>
+<td>1.0</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td>3.000</td>
+<td>3,370</td>
+<td>3.2</td>
+<td>3.5</td>
+</tr>
+<tr>
+<td>4.000</td>
+<td>3,370</td>
+<td>5.1</td>
+<td>4.4</td>
+</tr>
+<tr>
+<td>5.000</td>
+<td>3,370</td>
+<td>9.8</td>
+<td>9.3</td>
+</tr>
+<tr>
+<td>6.000</td>
+<td>3,370</td>
+<td>15.6</td>
+<td>16.9</td>
+</tr>
+<tr>
+<td>7.000</td>
+<td>3,370</td>
+<td>22.9</td>
+<td>20.8</td>
+</tr>
+<tr>
+<td>8.000</td>
+<td>3,370</td>
+<td>32.0</td>
+<td>29.9</td>
+</tr>
+<tr>
+<td>9.000</td>
+<td>3,370</td>
+<td>45.6</td>
+<td>42.0</td>
+</tr>
+<tr>
+<td>10.000</td>
+<td>3,371</td>
+<td>69.6</td>
+<td>66.9</td>
+</tr>
+</tbody>
+</table>
+<p>El modelo ordena adecuadamente el riesgo: la pobreza observada pasa de 0.1% en el decil 1 a 66.9% en el decil 10. En dominios con pocos hogares (Costa sur, Costa centro) el AUC tiene mayor variabilidad; en Lima Metropolitana y Selva el modelo mantiene buen desempeño. La brecha entre pobreza observada y predicha en algunos dominios sugiere revisar la calibración por subgrupo antes de un uso operativo.</p>
+<h2>6. Interpretabilidad (SHAP)</h2>
+<table>
+<thead>
+<tr>
+<th>variable</th>
+<th>mean_abs_shap</th>
+<th>direccion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>mieperho</td>
+<td>0.3506</td>
+<td>mayor valor → mayor pobreza</td>
+</tr>
+<tr>
+<td>habitaciones_por_persona</td>
+<td>0.3105</td>
+<td>mayor valor → menor pobreza</td>
+</tr>
+<tr>
+<td>educacion_promedio_adultos</td>
+<td>0.2947</td>
+<td>mayor valor → menor pobreza</td>
+</tr>
+<tr>
+<td>tasa_empleo_adultos</td>
+<td>0.2549</td>
+<td>mayor valor → menor pobreza</td>
+</tr>
+<tr>
+<td>dominio</td>
+<td>0.1988</td>
+<td>variable categórica (ver figura SHAP)</td>
+</tr>
+<tr>
+<td>tiene_cable</td>
+<td>0.1985</td>
+<td>mayor valor → menor pobreza</td>
+</tr>
+<tr>
+<td>personas_por_dormitorio</td>
+<td>0.1793</td>
+<td>mayor valor → mayor pobreza</td>
+</tr>
+<tr>
+<td>share_essalud</td>
+<td>0.1758</td>
+<td>mayor valor → menor pobreza</td>
+</tr>
+<tr>
+<td>material_pisos</td>
+<td>0.1624</td>
+<td>variable categórica (ver figura SHAP)</td>
+</tr>
+<tr>
+<td>promedio_horas_trabajadas</td>
+<td>0.1616</td>
+<td>mayor valor → menor pobreza</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Resumen SHAP" src="figuras/shap_summary.png" /></p>
+<p><img alt="Importancia SHAP" src="figuras/shap_importancia.png" /></p>
+<p>La dirección de las variables numéricas coincide con la literatura y el EDA: mayores niveles educativos del jefe/a y de los adultos, vivienda con servicios adecuados y menor dependencia demográfica reducen el riesgo predicho; hogares con más niños, hacinamiento y déficit de servicios lo aumentan. La variable categórica con mayor contribución es el dominio geográfico, coherente con la brecha territorial.</p>
+<h2>7. Limitaciones</h2>
+<ol>
+<li><strong>Predictivo, no causal:</strong> las contribuciones SHAP y coeficientes describen asociaciones; no cuantifican el efecto de una intervención.</li>
+<li><strong>Medición oficial:</strong> el target replica la metodología INEI (gasto vs. línea), pero el modelo no sustituye la encuesta ni la medición oficial.</li>
+<li><strong>Dependencia temporal:</strong> el desempeño se evalúa un año adelante; cambios macroeconómicos o metodológicos pueden degradarlo. Se recomienda monitoreo anual (PSI/calibración) y reentrenamiento.</li>
+<li><strong>Cobertura de variables:</strong> solo se usa ENAHO; integrar registros administrativos, geoespaciales o datos de programas sociales podría mejorar la focalización.</li>
+<li><strong>Subgrupos pequeños:</strong> los dominios con menos hogares tienen intervalos de confianza amplios; no se reportan inferencias a nivel distrital.</li>
+<li><strong>Nulos estructurales:</strong> variables laborales del jefe/a ausentes cuando no está ocupado y matrícula ausente en hogares sin niños de 6–17; se imputan dentro del pipeline.</li>
+</ol>
+<h2>8. Reproducibilidad</h2>
+<pre><code class="language-bash">uv venv --python 3.12 .venv
+uv pip install -r requirements.txt
+python -m src.descargar_enaho --desde 2022 --hasta 2025
+python -m src.run_pipeline                # prepara, EDA, entrena, calibra, genera informe
+pytest -q                                  # 4 pruebas
+</code></pre>
+<ul>
+<li>Semilla fija (42), versiones en <code>requirements.txt</code>, datos crudos con manifiesto SHA-256.</li>
+<li>Estructura: <code>src/</code> (pipeline), <code>notebooks/</code> (EDA, modelos, evaluación), <code>models/</code> (modelos y calibrador), <code>reports/</code> (informe, métricas y figuras), <code>docs/</code> (fuentes y metodología).</li>
+<li>Duración aproximada del entrenamiento completo: 46 segundos en CPU.</li>
+</ul>
+<h2>9. Referencias</h2>
+<ul>
+<li>INEI. <em>Microdatos — Encuesta Nacional de Hogares (ENAHO)</em>. https://proyectos.inei.gob.pe/microdatos/</li>
+<li>INEI (2025). <em>Perú: Evolución de la Pobreza Monetaria 2015–2024</em>.</li>
+<li>INEI (2026). <em>Perú: Evolución de la Pobreza Monetaria 2016–2025</em>.</li>
+<li>Lundberg, S. &amp; Lee, S.-I. (2017). <em>A Unified Approach to Interpreting Model Predictions</em>. NeurIPS.</li>
+</ul>
+<p class="footer">Informe generado automáticamente por <code>src/generar_informe.py</code> a partir de los resultados del pipeline. Proyecto de portafolio — Grupo 2 Ciencia de Datos / Estadística / IA.</p></body></html>
