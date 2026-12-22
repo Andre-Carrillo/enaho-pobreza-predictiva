@@ -92,15 +92,19 @@ def main() -> None:
                 if not dta:
                     raise RuntimeError(f"El ZIP {zip_path.name} no contiene .dta")
                 # el archivo principal del módulo (los ZIP también traen tablas auxiliares)
-                principal = [
-                    m for m in dta
-                    if (mod == 34 and Path(m).name.lower().startswith("sumaria-"))
-                    or (mod == 1 and "-100.dta" in m.lower())
-                    or (mod == 2 and "-200.dta" in m.lower())
-                    or (mod == 3 and "-300.dta" in m.lower())
-                    or (mod == 4 and "-400.dta" in m.lower())
-                    or (mod == 5 and "-500.dta" in m.lower())
-                ]
+                if mod == 34:
+                    # el ZIP contiene sumaria-YYYY.dta y sumaria-YYYY-12g.dta;
+                    # usamos la sumaria anual estándar (sin sufijo -12g)
+                    principal = [m for m in dta if Path(m).name.lower() == f"sumaria-{anio}.dta"]
+                else:
+                    principal = [
+                        m for m in dta
+                        if (mod == 1 and "-100.dta" in m.lower())
+                        or (mod == 2 and "-200.dta" in m.lower())
+                        or (mod == 3 and "-300.dta" in m.lower())
+                        or (mod == 4 and "-400.dta" in m.lower())
+                        or (mod == 5 and "-500.dta" in m.lower())
+                    ]
                 elegido = principal[0] if principal else dta[0]
                 destino = carpeta / Path(elegido).name
                 if not destino.exists():
